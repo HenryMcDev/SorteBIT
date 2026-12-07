@@ -24,7 +24,7 @@ const Encerramento = () => {
             {finalizado ? 'Programa encerrado' : 'Chegamos ao fim!'} 🎓
           </h1>
           <p className="text-base md:text-lg leading-relaxed text-zinc-600 dark:text-zinc-300">
-            Obrigado a cada aluno e professor que vestiu o uniforme e fez parte desta história.
+            Obrigado a cada aluno e professor que participou desta jornada do Uniforme Premiado.
           </p>
         </div>
 

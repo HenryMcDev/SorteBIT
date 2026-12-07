@@ -263,7 +263,7 @@ const StudentAuth = ({ isLoading, login, register, cpfValue, cpfError, handleCPF
 
   return (
     <div className="max-w-md mx-auto px-4 w-full notranslate flex flex-col gap-4">
-      <InstallPWAButton variant="login" />
+      {!ENCERRADO && <InstallPWAButton variant="login" />}
       <Card className="rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden bg-white/95 dark:bg-zinc-900/85 backdrop-blur-xl">
         {/* Mode toggle tabs */}
         <div className="flex border-b border-zinc-200 dark:border-zinc-800">
