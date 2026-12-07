@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Gift, Mail, MapPin } from 'lucide-react';
+import { Gift, Info, Mail, MapPin } from 'lucide-react';
 import AvisoPrazo from '@/components/AvisoPrazo';
 import { PRAZO_RESGATE, useAgora } from '@/config/encerramento';
 import { useStudentAuth } from '@/hooks/useStudentAuth';
@@ -27,6 +27,16 @@ const Encerramento = () => {
             Obrigado a cada aluno e professor que participou desta jornada do Uniforme Premiado.
           </p>
         </div>
+
+        <section className="rounded-2xl border-2 border-school-blue-600 bg-white p-5 shadow-lg dark:border-school-blue-400 dark:bg-zinc-900">
+          <h2 className="mb-2 flex items-center justify-center gap-2 text-sm font-black uppercase tracking-wide text-school-blue-700 dark:text-school-blue-300">
+            <Info className="h-5 w-5" />
+            Por que estamos encerrando?
+          </h2>
+          <p className="text-lg font-semibold leading-snug text-zinc-900 dark:text-white">
+            Devido à baixa utilização do site, tivemos que encerrá-lo.
+          </p>
+        </section>
 
         {resgateAberto && (
           <div className="space-y-3">
