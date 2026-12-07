@@ -34,7 +34,18 @@ import Teacher from "./pages/Teacher";
 import ProfessorDashboard from "./pages/ProfessorDashboard";
 import AdminProfessores from "./pages/AdminProfessores";
 
+import Encerramento from "./pages/Encerramento";
+import { ENCERRADO, PRAZO_RESGATE, useAgora } from "./config/encerramento";
+
 const queryClient = new QueryClient();
+
+/** Libera a rota apenas enquanto o prazo de resgate estiver aberto. */
+const AteOPrazo = ({ children }: { children: JSX.Element }) => {
+  const agora = useAgora();
+  if (!ENCERRADO) return children;
+  if (agora === null) return null;
+  return agora <= PRAZO_RESGATE ? children : <Navigate to="/" replace />;
+};
 
 /** Verifica sessão salva no localStorage sem depender de estado React */
 const isSessionValid = (): boolean => {
@@ -92,11 +103,16 @@ const AppRoutes = () => {
 
   return (
     <Routes key={renderKey}>
-      <Route path="/" element={<Index />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/professor" element={<Teacher />} />
-      <Route path="/professor/dashboard" element={<ProfessorDashboard />} />
+      <Route path="/" element={ENCERRADO ? <Encerramento /> : <Index />} />
+      <Route path="/login" element={<AteOPrazo><Login /></AteOPrazo>} />
+      {!ENCERRADO && (
+        <>
+          <Route path="/register" element={<Register />} />
+          <Route path="/professor" element={<Teacher />} />
+          <Route path="/professor/dashboard" element={<ProfessorDashboard />} />
+          <Route path="/instrucoes" element={<Instrucoes />} />
+        </>
+      )}
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Navigate to="participantes" replace />} />
         <Route path="participantes" element={<Participantes />} />
@@ -116,11 +132,10 @@ const AppRoutes = () => {
           <AdminJackpot />
         </AdminPrivateRoute>
       } />
-      <Route path="/vitrine" element={<Vitrine />} />
-      <Route path="/instrucoes" element={<Instrucoes />} />
+      <Route path="/vitrine" element={<AteOPrazo><Vitrine /></AteOPrazo>} />
 
       {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-      <Route path="*" element={<NotFound />} />
+      <Route path="*" element={ENCERRADO ? <Encerramento /> : <NotFound />} />
     </Routes>
   );
 };
@@ -141,6 +156,8 @@ const App = () => {
   // Efeito para registrar e assinar notificações push de alunos
   useEffect(() => {
     const dispararPermissaoAoEntrar = async () => {
+      if (ENCERRADO) return;
+
       // 1. Verificação de compatibilidade do navegador
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
         console.warn('Este navegador não suporta notificações Push.');

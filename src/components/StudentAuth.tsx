@@ -6,6 +6,7 @@ import { Key, ShieldCheck, Lock, Loader2, EyeOff, Eye, XCircle, CheckCircle2, Al
 import { Card } from '@/components/ui/card';
 import { validatePasswordStrength } from '@/hooks/useStudentAuth';
 import { InstallPWAButton } from './InstallPWAButton';
+import { ENCERRADO } from '@/config/encerramento';
 import axios from 'axios';
 import { getBackendUrl } from '@/utils/backendUrl';
 
@@ -58,7 +59,6 @@ const StudentAuth = ({ isLoading, login, register, cpfValue, cpfError, handleCPF
   const [forgotState, setForgotState] = useState<'idle' | 'submitting' | 'success'>('idle');
   const [forgotPhase, setForgotPhase] = useState(1);
   const [forgotEmailMasked, setForgotEmailMasked] = useState('');
-  const [forgotEmail, setForgotEmail] = useState('');
   const [timeLeft, setTimeLeft] = useState(0);
   const [forgotDebugError, setForgotDebugError] = useState('');
 
@@ -84,7 +84,7 @@ const StudentAuth = ({ isLoading, login, register, cpfValue, cpfError, handleCPF
         if (result.role === 'PROFESSOR') {
           navigate('/professor/dashboard');
         } else {
-          navigate('/');
+          navigate(ENCERRADO ? '/vitrine' : '/');
         }
       } else {
         setLoginError(result.error || 'E-mail ou senha incorretos. Tente novamente.');
@@ -100,74 +100,22 @@ const StudentAuth = ({ isLoading, login, register, cpfValue, cpfError, handleCPF
     setForgotState('submitting');
     setForgotDebugError('');
     try {
-      // 1. Sanitizar o CPF (remover caracteres não numéricos)
       const cpfLimpo = forgotIdentifier.replace(/\D/g, '');
-      const cpfFormatado = formatCPF(forgotIdentifier);
-
-      if (!cpfLimpo || cpfLimpo.length !== 11) {
+      if (cpfLimpo.length !== 11) {
         throw new Error('Por favor, informe um CPF válido com 11 dígitos.');
       }
 
-      // 2. Buscar no Supabase por CPF limpo ou mascarado
-      const { data: participante, error } = await supabase
-        .from('estudantes')
-        .select('*')
-        .or(`cpf.eq.${cpfLimpo},cpf.eq.${cpfFormatado}`)
-        .maybeSingle();
-
-      if (error) {
-        console.error('[Supabase Error]:', error);
-        throw new Error('Erro ao consultar o banco de dados. Tente novamente.');
-      }
-
-      if (!participante) {
-        throw new Error('CPF não encontrado. Não localizamos um cadastro com este CPF.');
-      }
-
-      // 3. Gerar código numérico de 6 dígitos
-      const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
-
-      // 4. Salvar o código temporário no banco na tabela codigos_recuperacao com expiração de 15 min
-      const { error: insertError } = await supabase
-        .from('codigos_recuperacao')
-        .insert({
-          cpf: cpfLimpo,
-          email: participante.email,
-          codigo: resetCode,
-          expira_em: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-          usado: false
-        });
-
-      if (insertError) {
-        console.error('[Database Error]:', insertError);
-        throw new Error('Erro ao registrar código de recuperação no banco.');
-      }
-
-      // 5. Disparar a Edge Function de e-mail personalizada
-      const { data: functionData, error: functionError } = await supabase.functions.invoke('send-reset-password-code', {
-        body: { email: participante.email, code: resetCode },
-      });
-
-      if (functionError) {
-        console.error('[Edge Function Error]:', functionError);
-        throw new Error('Erro ao disparar o e-mail de recuperação.');
-      }
-
-      const email = participante.email || '';
-      let maskedEmail = 'seu e-mail cadastrado';
-      if (email && email.includes('@')) {
-        const [username, domain] = email.split('@');
-        maskedEmail = `${username.charAt(0)}***@${domain}`;
-      }
+      // O código é gerado e enviado pelo backend; o navegador nunca o recebe
+      const { data } = await axios.post(`${getBackendUrl()}/api/auth/request-reset-code`, { cpf: cpfLimpo });
+      const maskedEmail: string = data.emailMascarado;
       setForgotEmailMasked(maskedEmail);
-      setForgotEmail(email);
       setForgotPhase(2);
       setTimeLeft(60);
       setForgotState('idle');
       toast({ title: 'Código enviado!', description: `Enviamos o código para ${maskedEmail}.` });
     } catch (err: any) {
       console.error('Erro na recuperação de senha por CPF:', err);
-      const errorMsg = err.message || 'Não localizamos um cadastro com este CPF.';
+      const errorMsg = err.response?.data?.erro || err.message || 'Não foi possível enviar o código.';
       toast({ title: 'Erro', description: errorMsg, variant: 'destructive' });
       setForgotState('idle');
     }
@@ -187,7 +135,7 @@ const StudentAuth = ({ isLoading, login, register, cpfValue, cpfError, handleCPF
     try {
       // Chamar a API do backend para validar o código e atualizar a senha
       const response = await axios.post(`${getBackendUrl()}/api/auth/reset-password`, {
-        email: forgotEmail,
+        cpf: forgotIdentifier.replace(/\D/g, ''),
         code: forgotCode.trim(),
         newPassword: forgotNewPassword
       });
@@ -329,16 +277,18 @@ const StudentAuth = ({ isLoading, login, register, cpfValue, cpfError, handleCPF
             <Key className="w-4 h-4 inline mr-2 -mt-0.5" />
             Entrar
           </button>
-          <button
-            onClick={() => setAuthMode('register')}
-            className={`flex-1 py-4 text-sm font-semibold transition-all duration-200 ${authMode === 'register'
-              ? 'text-school-blue-600 dark:text-white border-b-2 border-school-blue-500 bg-zinc-50 dark:bg-zinc-900/50'
-              : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
-              }`}
-          >
-            <ShieldCheck className="w-4 h-4 inline mr-2 -mt-0.5" />
-            Registrar-se
-          </button>
+          {!ENCERRADO && (
+            <button
+              onClick={() => setAuthMode('register')}
+              className={`flex-1 py-4 text-sm font-semibold transition-all duration-200 ${authMode === 'register'
+                ? 'text-school-blue-600 dark:text-white border-b-2 border-school-blue-500 bg-zinc-50 dark:bg-zinc-900/50'
+                : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                }`}
+            >
+              <ShieldCheck className="w-4 h-4 inline mr-2 -mt-0.5" />
+              Registrar-se
+            </button>
+          )}
         </div>
 
         <div className="p-6 md:p-8">

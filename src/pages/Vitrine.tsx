@@ -6,9 +6,14 @@ import { PremioCard, Premio } from "@/components/PremioCard";
 import StudentNavbar from "@/components/StudentNavbar";
 import DesktopBlocker from "@/components/DesktopBlocker";
 import { Navigate } from "react-router-dom";
-import { PackageOpen, AlertCircle } from "lucide-react";
+import { PackageOpen, AlertCircle, LogOut } from "lucide-react";
+import ExcluirContaDialog from "@/components/ExcluirContaDialog";
+import axios from "axios";
+import { getBackendUrl } from "@/utils/backendUrl";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import AvisoPrazo from "@/components/AvisoPrazo";
+import { ENCERRADO } from "@/config/encerramento";
 
 // Nome do bucket no Supabase Storage onde as fotos dos prêmios são armazenadas
 const PREMIOS_BUCKET = 'premios_imagens';
@@ -240,6 +245,24 @@ const Vitrine = () => {
     }
   };
 
+  const excluirConta = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      await axios.post(`${getBackendUrl()}/api/student/delete-account`, {}, {
+        headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
+      });
+      localStorage.removeItem("bit_student_session");
+      toast({ title: "Conta excluída", description: "Seus dados foram removidos do sistema." });
+      await logout();
+    } catch (err: any) {
+      toast({
+        title: "Erro ao excluir",
+        description: err.response?.data?.erro || "Não foi possível excluir sua conta. Tente novamente.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const renderSkeletons = () => {
     return Array.from({ length: 4 }).map((_, index) => (
       <Card key={index} className="flex flex-row items-center gap-4 p-3.5 md:p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800/60 w-full">
@@ -263,12 +286,32 @@ const Vitrine = () => {
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 font-outfit">
-      <StudentNavbar
-        studentName={studentUser?.name || "Aluno"}
-        bitcash={studentUser?.bitcash || 0}
-        onLogout={logout}
-        studentId={studentUser?.id}
-      />
+      {ENCERRADO ? (
+        // No encerramento não há menu: apenas o saldo e a saída
+        <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="container mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              Seu saldo:{" "}
+              <strong className="text-base text-school-blue-900 dark:text-white">{studentUser?.bitcash || 0} CashBIT</strong>
+            </p>
+            <button
+              type="button"
+              onClick={logout}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <LogOut className="h-4 w-4" />
+              Sair
+            </button>
+          </div>
+        </header>
+      ) : (
+        <StudentNavbar
+          studentName={studentUser?.name || "Aluno"}
+          bitcash={studentUser?.bitcash || 0}
+          onLogout={logout}
+          studentId={studentUser?.id}
+        />
+      )}
 
       <main className="container mx-auto px-4 py-8 max-w-7xl">
         <div className="mb-8 space-y-2">
@@ -279,6 +322,8 @@ const Vitrine = () => {
             Troque seus CashBIT acumulados por prêmios incríveis. Escolha o seu favorito e faça o resgate!
           </p>
         </div>
+
+        {ENCERRADO && <AvisoPrazo className="mb-6" />}
 
         {isOutsideWindow && (
           <div className="mb-6 p-4 border border-amber-200 bg-amber-50 dark:border-amber-900/30 dark:bg-amber-950/20 text-amber-800 dark:text-amber-300 rounded-2xl flex items-start gap-3 shadow-sm">
@@ -309,7 +354,7 @@ const Vitrine = () => {
             </div>
             <h2 className="text-2xl font-bold text-school-blue-900 dark:text-white mb-2">Vitrine Vazia</h2>
             <p className="text-zinc-500 dark:text-zinc-400 max-w-md">
-              Ainda não temos prêmios disponíveis para resgate no momento. Continue acumulando seus CashBIT e volte em breve!
+              Ainda não temos prêmios disponíveis para resgate no momento. {ENCERRADO ? "Procure a recepção." : "Continue acumulando seus CashBIT e volte em breve!"}
             </p>
           </div>
         ) : (
@@ -323,6 +368,12 @@ const Vitrine = () => {
                 isOutsideWindow={isOutsideWindow}
               />
             ))}
+          </div>
+        )}
+
+        {ENCERRADO && (
+          <div className="border-t border-zinc-200 pt-6 pb-24 text-center dark:border-zinc-800">
+            <ExcluirContaDialog onConfirmar={excluirConta} />
           </div>
         )}
       </main>

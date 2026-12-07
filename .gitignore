@@ -25,3 +25,6 @@ dist-ssr
 .env
 README_banner.png
 security_audit_report.md
+
+# Backend (repositório separado, não versionar aqui)
+SorteBIT_Backend/

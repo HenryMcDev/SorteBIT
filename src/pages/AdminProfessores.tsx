@@ -192,7 +192,10 @@ export default function AdminProfessores() {
 
     // 2. Fallback via backend API
     try {
-      const response = await axios.post(`${getBackendUrl()}/api/turmas`, { code: formatted });
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await axios.post(`${getBackendUrl()}/api/turmas`, { code: formatted }, {
+        headers: { Authorization: `Bearer ${session?.access_token ?? ''}` }
+      });
       if (response.data?.sucesso) {
         toast({
           title: 'Turma criada!',
